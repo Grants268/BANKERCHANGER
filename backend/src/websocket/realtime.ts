@@ -7,7 +7,11 @@ import type { RankUpdate } from '../models/Engagement';
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-const JWT_SECRET = process.env.JWT_ACCESS_SECRET ?? process.env.JWT_SECRET ?? 'dev-jwt-secret-change-me';
+const JWT_SECRETS = [
+  process.env.JWT_ACCESS_SECRET ?? process.env.JWT_SECRET ?? 'dev-jwt-secret-change-me',
+  process.env.JWT_ACCESS_SECRET_SECONDARY,
+  process.env.JWT_SECRET_SECONDARY,
+].filter((secret): secret is string => !!secret);
 const AUTH_TIMEOUT_MS = 5_000; // 5 seconds to send auth message
 
 // ---------------------------------------------------------------------------
@@ -248,7 +252,17 @@ export class ActivityFeed {
 
   private verifyToken(token: string): boolean {
     try {
-      jwt.verify(token, JWT_SECRET);
+      let verified = false;
+      for (const secret of JWT_SECRETS) {
+        try {
+          jwt.verify(token, secret);
+          verified = true;
+          break;
+        } catch {
+          // Try the next configured verification secret.
+        }
+      }
+      if (!verified) throw new Error('Invalid token');
       return true;
     } catch {
       return false;
